@@ -7,6 +7,13 @@
 # `health-sync` (health-sync.py) uses it to save the data as JSON files in
 # ~/.local/share/health/<type>/<day>.json, for the agentic secretary.
 #
+# After every successful sync, `health-push` (health-push.py) sends the days
+# that changed to the agentic secretary's event door, where its Health agent
+# keeps them (D54 in mteyra/agentic-secretary). Only that agent holds the
+# numbers; Telegram and HQ only ever get its interpretations. The token is read
+# at run time from ~/.secrets/secretary-events.token; without it nothing is sent.
+# See what would be sent: `health-push --print` (dataset names and counts).
+#
 # One-time setup, with your Google account: `ghealth setup` (see MANUAL-SETUP.md).
 # Until that is done, the timer below does nothing.
 # Your login stays in ~/.config/ghealth/ and is never part of this repository.
@@ -35,18 +42,25 @@ let
   healthSync = pkgs.writers.writePython3Bin "health-sync" {
     flakeIgnore = [ "E501" ]; # long lines are fine
   } (builtins.readFile ./health-sync.py);
+
+  healthPush = pkgs.writers.writePython3Bin "health-push" {
+    flakeIgnore = [ "E501" ];
+  } (builtins.readFile ./health-push.py);
 in
 {
-  environment.systemPackages = [ ghealth healthSync ];
+  environment.systemPackages = [ ghealth healthSync healthPush ];
 
   systemd.user.services.health-sync = {
     description = "Save recent Fitbit (Google Health) data to ~/.local/share/health";
     unitConfig.ConditionPathExists = "%h/.config/ghealth/credentials.json";
     path = [ pkgs.libnotify ];
     environment.GHEALTH = "${ghealth}/bin/ghealth";
+    environment.SECRETARY_EVENTS_URL = "https://secretary.mteyra.workers.dev/events";
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${healthSync}/bin/health-sync";
+      # Only runs if the sync worked.
+      ExecStartPost = "${healthPush}/bin/health-push";
     };
   };
 

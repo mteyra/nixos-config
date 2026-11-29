@@ -34,7 +34,8 @@ DATA_DIR = Path(
 CHUNK_DAYS = 30
 SHORT_CHUNK_DAYS = 14
 SHORT_RANGE_TYPES = {"heart-rate", "total-calories", "active-minutes",
-                     "calories-in-heart-rate-zone"}
+                     "calories-in-heart-rate-zone", "active-energy-burned",
+                     "time-in-heart-rate-zone", "swim-lengths-data"}
 
 # (data type, ghealth operation, extra flags)
 SOURCES = [
@@ -54,6 +55,33 @@ SOURCES = [
     ("sleep", "list", ["--detail"]),
     ("exercise", "list", []),
     ("weight", "list", []),
+    # Added 29 Nov for the secretary (D54): everything else the API offers
+    # without extra permissions. Types the device doesn't record just show up
+    # under "errors" in last-sync.json.
+    ("active-energy-burned", "daily-rollup", []),
+    ("time-in-heart-rate-zone", "daily-rollup", []),
+    ("swim-lengths-data", "daily-rollup", []),
+    ("heart-rate-variability", "list", []),
+    ("oxygen-saturation", "list", []),
+    ("respiratory-rate-sleep-summary", "list", []),
+    ("activity-level", "list", []),
+    ("sedentary-period", "list", []),
+    ("vo2-max", "list", []),
+    ("run-vo2-max", "list", []),
+    ("body-fat", "list", []),
+    ("core-body-temperature", "list", []),
+    ("blood-glucose", "list", []),
+    ("hydration-log", "list", []),
+    ("nutrition-log", "list", []),
+    ("height", "list", []),
+]
+
+# Within-the-day series, as Google's own rollups over a short window, fetched
+# one day at a time: (saved as, data type, window). Per-minute heart rate is
+# what shows a spike; 5-minute steps show when you walked.
+INTRADAY = [
+    ("heart-rate-minutes", "heart-rate", "60s"),
+    ("steps-5min", "steps", "300s"),
 ]
 
 
@@ -71,7 +99,9 @@ def run_ghealth(args):
         message = json.loads(proc.stderr or proc.stdout)["error"]["message"]
     except (ValueError, KeyError, TypeError):
         message = (proc.stderr or proc.stdout).strip()[:300]
-    if proc.returncode in (2, 5):  # 2 = auth, 5 = not set up
+    # 2 = auth, 5 = not set up; an expired login also comes back as exit 4
+    # "not authenticated" (seen 29 Nov), which should ask for a new login too.
+    if proc.returncode in (2, 5) or "not authenticated" in message:
         raise AuthError(message)
     raise RuntimeError(f"exit {proc.returncode}: {message}")
 
@@ -90,6 +120,37 @@ def fetch(data_type, operation, flags, start, end):
         token = page.get("nextPageToken")
         if not token:
             return points
+
+
+def points_of(response):
+    """The data points of a ghealth answer, whatever the list is called."""
+    if isinstance(response, list):
+        return response
+    for key in ("dataPoints", "rollupDataPoints", "points"):
+        if isinstance(response.get(key), list):
+            return response[key]
+    return []
+
+
+def fetch_intraday(data_type, window, day):
+    """One day of a rollup over short windows (e.g. heart rate per minute)."""
+    return points_of(run_ghealth(["data", data_type, "rollup",
+                                  "--from", day.isoformat(),
+                                  "--to", day.isoformat(),
+                                  "--window-size", window]))
+
+
+def save_day(name, day, points):
+    """Write one day's points to <name>/<day>.json (nothing if empty)."""
+    if not points:
+        return 0
+    folder = DATA_DIR / name
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{day.isoformat()}.json"
+    temporary = target.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(points, indent=1) + "\n")
+    temporary.replace(target)
+    return 1
 
 
 def day_of(data_type, point):
@@ -161,6 +222,17 @@ def main():
             except (RuntimeError, ValueError,
                     subprocess.TimeoutExpired) as error:
                 summary["errors"][data_type] = str(error)
+        for name, data_type, window in INTRADAY:
+            try:
+                days, day = 0, start
+                while day <= today:
+                    days += save_day(name, day,
+                                     fetch_intraday(data_type, window, day))
+                    day += dt.timedelta(days=1)
+                summary["days_saved"][name] = days
+            except (RuntimeError, ValueError,
+                    subprocess.TimeoutExpired) as error:
+                summary["errors"][name] = str(error)
     except AuthError as error:
         summary["errors"]["login"] = str(error)
         notify("Health sync needs a new login",
