@@ -1,0 +1,40 @@
+{ pkgs, ... }:
+
+# The agentic secretary's laptop helper (design step 9; D63 in mteyra/agentic-secretary)
+# ===========================================================================
+# `laptop-hands` (laptop-hands.py) connects *out* to the council and asks every
+# 20 seconds whether there is anything to do (every 10 minutes while the
+# council's hands are paused). Nothing on this laptop listens on the network.
+# It runs only commands from a fixed list, each with its own handler; today
+# that's one: `notify` (a desktop notification). Closing windows or locking
+# the screen would each be a new handler here, so they can't appear by surprise.
+#
+# The token is read at run time from ~/.secrets/secretary-hands.token (chmod
+# 600), never in the Nix store or this repository. Until it exists, the
+# service doesn't start.
+#
+# Check:  systemctl --user status laptop-hands
+#         journalctl --user -u laptop-hands -n 20
+#         laptop-hands --once      (ask once, by hand)
+
+let
+  hands = pkgs.writers.writePython3Bin "laptop-hands" {
+    flakeIgnore = [ "E501" ]; # long lines are fine
+  } (builtins.readFile ./laptop-hands.py);
+in
+{
+  environment.systemPackages = [ hands ];
+
+  systemd.user.services.laptop-hands = {
+    description = "Agentic secretary: the laptop helper (asks the council for commands)";
+    wantedBy = [ "default.target" ];
+    unitConfig.ConditionPathExists = "%h/.secrets/secretary-hands.token";
+    path = [ pkgs.libnotify ];
+    environment.SECRETARY_HANDS_URL = "https://secretary.mteyra.workers.dev/hands";
+    serviceConfig = {
+      ExecStart = "${hands}/bin/laptop-hands";
+      Restart = "always";
+      RestartSec = "30s";
+    };
+  };
+}

@@ -72,6 +72,8 @@ Not in the repository:
 
 Your login is kept in `~/.config/ghealth/`, which is not part of this repository. If it ever expires, you get a pop-up; run `ghealth auth login`.
 
+8. **Send it to the agentic secretary:** after every sync, `health-push` sends the days that changed to the secretary's event door (its Health agent keeps them; D54 in `mteyra/agentic-secretary`). It needs `~/.secrets/secretary-events.token` (the door's token, made when the door was set up); without it nothing is sent. `health-push --print` shows what would go (dataset names and counts); `health-push --days 400 --all` sends your whole history once.
+
 ## Rebuilding the cloud VM from scratch
 
 If the VM is deleted, or your access ends and starts again, build a new one at https://cc.rrze.de:

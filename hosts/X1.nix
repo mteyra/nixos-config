@@ -8,6 +8,7 @@
     ../modules/battery-guard.nix
     ../modules/fau-remote.nix
     ../modules/health.nix
+    ../modules/hands.nix
     ../modules/home.nix
     ../modules/laptop-widget.nix
     ../modules/performance.nix
