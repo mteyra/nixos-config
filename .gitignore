@@ -1,3 +1,6 @@
 # VPN profiles may contain credentials
 *.ovpn
 result
+
+# Python bytecode (laptop-hands.py, health-sync.py, … when run by hand)
+__pycache__/
