@@ -46,6 +46,12 @@ let
   healthPush = pkgs.writers.writePython3Bin "health-push" {
     flakeIgnore = [ "E501" ];
   } (builtins.readFile ./health-push.py);
+
+  # Exits 0 (run the morning check) while today's sleep file is missing or
+  # empty, 1 (skip) once it's there.
+  sleepMissing = pkgs.writeShellScript "health-sleep-missing" ''
+    ! ${pkgs.coreutils}/bin/test -s "$HOME/.local/share/health/sleep/$(${pkgs.coreutils}/bin/date +%F).json"
+  '';
 in
 {
   environment.systemPackages = [ ghealth healthSync healthPush ];
@@ -71,6 +77,36 @@ in
       OnCalendar = "*-*-* 08,20:00:00";
       Persistent = true;
       RandomizedDelaySec = "10m";
+    };
+  };
+
+  # The morning check (D100, scope/logic.md §7.5 in mteyra/agentic-secretary):
+  # the agents learn that Marc is awake from last night's sleep, so until it's
+  # in, only the sleep and the resting heart rate are fetched, every 15
+  # minutes from 05:00 to 12:45. Once today's sleep file exists, the check
+  # skips (ExecCondition) and costs nothing. The watch has to sync with the
+  # phone first, so the council usually hears 15–60 minutes after waking.
+  systemd.user.services.health-sync-morning = {
+    description = "Check every 15 minutes in the morning whether last night's Fitbit sleep is in";
+    unitConfig.ConditionPathExists = "%h/.config/ghealth/credentials.json";
+    path = [ pkgs.libnotify ];
+    environment.GHEALTH = "${ghealth}/bin/ghealth";
+    environment.SECRETARY_EVENTS_URL = "https://secretary.mteyra.workers.dev/events";
+    serviceConfig = {
+      Type = "oneshot";
+      # Skip (not fail) once today's sleep is saved (systemd.service(5),
+      # ExecCondition: exit 1 to 254 skips the unit).
+      ExecCondition = "${sleepMissing}";
+      ExecStart = "${healthSync}/bin/health-sync --days 1 --types sleep,daily-resting-heart-rate";
+      ExecStartPost = "${healthPush}/bin/health-push";
+    };
+  };
+
+  systemd.user.timers.health-sync-morning = {
+    description = "The morning sleep check, every 15 minutes from 05:00 to 12:45";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*-*-* 05..12:00/15:00";
     };
   };
 }

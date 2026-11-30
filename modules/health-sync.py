@@ -3,6 +3,8 @@
     health-sync                     # the last 7 days (what the timer runs)
     health-sync --days 30           # the last 30 days
     health-sync --since 2026-01-01  # everything since a date, fetched in chunks
+    health-sync --days 1 --types sleep,daily-resting-heart-rate
+                                    # only these types (the morning check)
 
 Files: <data dir>/<type>/<YYYY-MM-DD>.json, each a JSON list of data points as
 ghealth prints them (simplified JSON). Days that are re-fetched are overwritten,
@@ -201,7 +203,10 @@ def main():
                        help="fetch the last N days (default 7)")
     group.add_argument("--since", type=dt.date.fromisoformat,
                        help="fetch everything since YYYY-MM-DD")
+    parser.add_argument("--types",
+                        help="only these types, comma-separated (default: all)")
     args = parser.parse_args()
+    only = {t.strip() for t in args.types.split(",")} if args.types else None
 
     today = dt.date.today()
     start = args.since or today - dt.timedelta(days=max(args.days, 1) - 1)
@@ -211,6 +216,8 @@ def main():
 
     try:
         for data_type, operation, flags in SOURCES:
+            if only is not None and data_type not in only:
+                continue
             try:
                 points = []
                 size = SHORT_CHUNK_DAYS if data_type in SHORT_RANGE_TYPES \
@@ -223,6 +230,8 @@ def main():
                     subprocess.TimeoutExpired) as error:
                 summary["errors"][data_type] = str(error)
         for name, data_type, window in INTRADAY:
+            if only is not None and name not in only:
+                continue
             try:
                 days, day = 0, start
                 while day <= today:
