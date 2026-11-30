@@ -11,6 +11,7 @@
     ../modules/hands.nix
     ../modules/home.nix
     ../modules/laptop-widget.nix
+    ../modules/no-suspend.nix
     ../modules/performance.nix
     ../modules/tablet-mode.nix
   ];
