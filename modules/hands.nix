@@ -29,7 +29,9 @@ in
     description = "Agentic secretary: the laptop helper (asks the council for commands)";
     wantedBy = [ "default.target" ];
     unitConfig.ConditionPathExists = "%h/.secrets/secretary-hands.token";
-    path = [ pkgs.libnotify ];
+    # notify-send; xdg-open for links; noctalia-shell (the lock screen) is in
+    # the system profile
+    path = [ pkgs.libnotify pkgs.xdg-utils "/run/current-system/sw" ];
     environment.SECRETARY_HANDS_URL = "https://secretary.mteyra.workers.dev/hands";
     serviceConfig = {
       ExecStart = "${hands}/bin/laptop-hands";
