@@ -5,9 +5,10 @@
 # `laptop-hands` (laptop-hands.py) connects *out* to the council and asks every
 # 20 seconds whether there is anything to do (every 10 minutes while the
 # council's hands are paused). Nothing on this laptop listens on the network.
-# It runs only commands from a fixed list, each with its own handler; today
-# that's one: `notify` (a desktop notification). Closing windows or locking
-# the screen would each be a new handler here, so they can't appear by surprise.
+# It runs only commands from a fixed list, each with its own handler (D77):
+# `notify` (a desktop notification), `lock` (Noctalia's lock screen) and `open`
+# (a plain web link in the browser). A new command is a new handler here, so
+# nothing can appear by surprise.
 #
 # The token is read at run time from ~/.secrets/secretary-hands.token (chmod
 # 600), never in the Nix store or this repository. Until it exists, the

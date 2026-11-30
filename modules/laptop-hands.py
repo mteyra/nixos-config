@@ -27,7 +27,7 @@ URL = os.environ.get("SECRETARY_HANDS_URL",
                      "https://secretary.mteyra.workers.dev/hands")
 TOKEN_FILE = Path.home() / ".secrets" / "secretary-hands.token"
 DEVICE = "laptop"
-VERSION = "2"
+VERSION = "3"
 
 
 def notify(command):
@@ -54,13 +54,31 @@ def web_link(url):
     return web and no_login and len(url) <= 2000
 
 
+# xdg-open's exit codes (its man page, xdg-utils 1.2.1).
+XDG_OPEN_FAILURES = {1: "bad command line", 2: "file not found",
+                     3: "a required tool is missing", 4: "the action failed"}
+
+
 def open_link(command):
-    """Open a web link in the default browser (checked again here)."""
+    """Open a web link in the default browser (checked again here).
+
+    On success xdg-open keeps running as long as the browser it started
+    (its man page), so: an exit code other than 0 within 5 seconds is a
+    failure, reported back; still running after that means the browser is up.
+    """
     url = command["body"].strip()
     if not web_link(url):
         raise ValueError("not a plain web link")
-    subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
+    opener = subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL,
+                              start_new_session=True)
+    try:
+        code = opener.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        return "opened (the browser started)"
+    if code != 0:
+        reason = XDG_OPEN_FAILURES.get(code, "unknown")
+        raise subprocess.SubprocessError(f"xdg-open failed: exit {code}, {reason}")
     return "opened"
 
 
