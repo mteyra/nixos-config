@@ -27,7 +27,7 @@ URL = os.environ.get("SECRETARY_HANDS_URL",
                      "https://secretary.mteyra.workers.dev/hands")
 TOKEN_FILE = Path.home() / ".secrets" / "secretary-hands.token"
 DEVICE = "laptop"
-VERSION = "1"
+VERSION = "3"
 
 
 def notify(command):
@@ -37,9 +37,55 @@ def notify(command):
     return "shown"
 
 
-# The only things the council can make this laptop do. Closing a window or
-# locking the screen come later, each as its own handler.
-HANDLERS = {"notify": notify}
+def lock(command):
+    """Lock the screen with Noctalia's lock screen, saying why first."""
+    notify({"title": command.get("title") or "Secretary",
+            "body": f"Locking the screen: {command.get('body') or 'the council asked'}"})
+    subprocess.run(["noctalia-shell", "ipc", "call", "lockScreen", "lock"],
+                   check=True, timeout=20)
+    return "locked"
+
+
+def web_link(url):
+    """A plain web link: http or https, a host, no user:password@ in it."""
+    parts = urllib.parse.urlsplit(url)
+    web = parts.scheme in ("http", "https") and bool(parts.hostname)
+    no_login = not parts.username and not parts.password
+    return web and no_login and len(url) <= 2000
+
+
+# xdg-open's exit codes (its man page, xdg-utils 1.2.1).
+XDG_OPEN_FAILURES = {1: "bad command line", 2: "file not found",
+                     3: "a required tool is missing", 4: "the action failed"}
+
+
+def open_link(command):
+    """Open a web link in the default browser (checked again here).
+
+    On success xdg-open keeps running as long as the browser it started
+    (its man page), so: an exit code other than 0 within 5 seconds is a
+    failure, reported back; still running after that means the browser is up.
+    """
+    url = command["body"].strip()
+    if not web_link(url):
+        raise ValueError("not a plain web link")
+    opener = subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL,
+                              start_new_session=True)
+    try:
+        code = opener.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        return "opened (the browser started)"
+    if code != 0:
+        reason = XDG_OPEN_FAILURES.get(code, "unknown")
+        raise subprocess.SubprocessError(f"xdg-open failed: exit {code}, {reason}")
+    return "opened"
+
+
+# The menu (D77): the only things the council can make this laptop do. Never
+# a terminal, a reboot or deleting anything; a new item is a new handler,
+# added here by Marc.
+HANDLERS = {"notify": notify, "lock": lock, "open": open_link}
 
 
 def call(method, url, token, body=None):
@@ -64,7 +110,8 @@ def run_once(token):
         else:
             try:
                 ok, detail = True, handler(command)
-            except (OSError, subprocess.SubprocessError, KeyError) as error:
+            except (OSError, subprocess.SubprocessError, KeyError,
+                    ValueError) as error:
                 ok, detail = False, str(error)
         call("POST", f"{URL}/ack", token,
              {"device": DEVICE, "id": command.get("id"), "ok": ok,
