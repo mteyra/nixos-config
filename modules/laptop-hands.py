@@ -27,7 +27,7 @@ URL = os.environ.get("SECRETARY_HANDS_URL",
                      "https://secretary.mteyra.workers.dev/hands")
 TOKEN_FILE = Path.home() / ".secrets" / "secretary-hands.token"
 DEVICE = "laptop"
-VERSION = "3"
+VERSION = "4"
 
 
 def notify(command):
@@ -35,15 +35,6 @@ def notify(command):
     subprocess.run(["notify-send", "-a", "Secretary", command["title"],
                     command.get("body", "")], check=True, timeout=10)
     return "shown"
-
-
-def lock(command):
-    """Lock the screen with Noctalia's lock screen, saying why first."""
-    notify({"title": command.get("title") or "Secretary",
-            "body": f"Locking the screen: {command.get('body') or 'the council asked'}"})
-    subprocess.run(["noctalia-shell", "ipc", "call", "lockScreen", "lock"],
-                   check=True, timeout=20)
-    return "locked"
 
 
 def web_link(url):
@@ -84,8 +75,8 @@ def open_link(command):
 
 # The menu (D77): the only things the council can make this laptop do. Never
 # a terminal, a reboot or deleting anything; a new item is a new handler,
-# added here by Marc.
-HANDLERS = {"notify": notify, "lock": lock, "open": open_link}
+# added here by Marc. No lock: this laptop has no lock screen (D92).
+HANDLERS = {"notify": notify, "open": open_link}
 
 
 def call(method, url, token, body=None):
