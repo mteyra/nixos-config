@@ -142,11 +142,11 @@
         "nixpkgs-intel-darwin": "nixpkgs-intel-darwin"
       },
       "locked": {
-        "lastModified": 1795787142,
-        "narHash": "sha256-DMBmcAa04Tutuzx9FPU4rpNPg4x9S+831JkTO/WdUGA=",
+        "lastModified": 1796138183,
+        "narHash": "sha256-kMRrvsklvM8DI5pp/gxKY0uOz/h2GxIl33nYRdz1JEk=",
         "owner": "mteyra",
         "repo": "nixcare",
-        "rev": "73ce435382837b68a6c28f1352c62b1c63a4d9b0",
+        "rev": "7d9b41633184d83cd6a5eb5fdca54b875b414295",
         "type": "github"
       },
       "original": {
