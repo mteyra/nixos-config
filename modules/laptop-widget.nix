@@ -38,16 +38,15 @@ in
       Unit = {
         Description = "Send today's laptop screen time to the iPhone widget";
         ConditionPathExists = "%h/.secrets/laptop-widget.token";
-        # Right after waking up the Wi-Fi may not be back yet: retry a few times.
-        StartLimitIntervalSec = "10min";
-        StartLimitBurst = 4;
       };
+      # No Restart=: the timer below is the retry (a failed push, e.g. with no
+      # Wi-Fi right after waking up, is tried again at the next 5 minutes).
+      # Restarting every minute on top of it multiplied a failing push and
+      # ran it into systemd's start limit (4 in 10 min) on 1 Dec.
       Service = {
         Type = "oneshot";
         ExecStart = "${push}/bin/laptop-widget-push";
         Environment = environment;
-        Restart = "on-failure";
-        RestartSec = "1min";
       };
     };
 
