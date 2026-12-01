@@ -18,6 +18,7 @@
 # Check:  systemctl --user list-timers laptop-widget-push
 #         journalctl --user -u laptop-widget-push -n 20
 #         laptop-widget-push --print      (shows what would be sent)
+#         laptop-widget-push --history 3 --print   (whole past days, D138)
 
 let
   push = pkgs.writers.writePython3Bin "laptop-widget-push" {
@@ -56,6 +57,35 @@ in
         OnCalendar = "*:0/5";
         # Runs once right away if a time was missed while the laptop was off;
         # calendar times missed during suspend fire on resume anyway.
+        Persistent = true;
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+
+    # Whole past days for the council's screen-time page (agentic-secretary
+    # D138): every night, yesterday and the day before, complete (the 5-minute
+    # push above only ever sends today). Once, by hand, for the history:
+    #   laptop-widget-push --history 30
+    systemd.user.services.laptop-history-push = {
+      Unit = {
+        Description = "Send yesterday's whole laptop day to the agentic secretary";
+        ConditionPathExists = "%h/.secrets/secretary-events.token";
+        StartLimitIntervalSec = "30min";
+        StartLimitBurst = 4;
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${push}/bin/laptop-widget-push --history 2";
+        Environment = environment ++ [ "SECRETARY_EVENTS_URL=https://secretary.mteyra.workers.dev/events" ];
+        Restart = "on-failure";
+        RestartSec = "5min";
+      };
+    };
+
+    systemd.user.timers.laptop-history-push = {
+      Unit.Description = "Yesterday's laptop day, every night, catching up after sleep";
+      Timer = {
+        OnCalendar = "*-*-* 04:20:00";
         Persistent = true;
       };
       Install.WantedBy = [ "timers.target" ];

@@ -14,6 +14,17 @@ successful push, so an idle laptop writes nothing.
   laptop-widget-push           PUT it to $LAPTOP_WIDGET_URL if it changed
   laptop-widget-push --force   PUT it even if nothing changed
 
+Whole past days for the council's screen-time page (agentic-secretary D138):
+  laptop-widget-push --history 2          yesterday and the day before (every night)
+  laptop-widget-push --history 30         as far back as the tracker can (once)
+  laptop-widget-push --history 3 --print  show them, send nothing
+Each day is the report since its midnight minus the report since the next
+midnight: its total, every label over 30 s (top 30) and its 24 hours. The
+tracker only reports "the last N hours", and a window too big for its
+ActivityWatch budget falls back to samples without labels; the first such
+day stops the run. Sent to $SECRETARY_EVENTS_URL as {"source": "laptop",
+"type": "laptop.day", ...} with ~/.secrets/secretary-events.token.
+
 The token is read at run time from ~/.secrets/laptop-widget.token, so it is
 never part of the Nix store or the repository.
 """
@@ -28,14 +39,17 @@ from pathlib import Path
 
 REPORT = os.environ.get("LAPTOP_REPORT", "laptop-report")
 TOKEN_FILE = Path.home() / ".secrets" / "laptop-widget.token"
+EVENTS_URL = os.environ.get("SECRETARY_EVENTS_URL", "https://secretary.mteyra.workers.dev/events")
+EVENTS_TOKEN_FILE = Path.home() / ".secrets" / "secretary-events.token"
+HISTORY_LABELS = 30
 STATE_FILE = Path.home() / ".local" / "state" / "laptop-widget" / "last-push.json"
 TOP_LABELS = 10
 
 
-def report(hours):
+def report(hours, timeout=60):
     out = subprocess.run(
         [REPORT, "--json", "--hours", f"{hours:.4f}"],
-        check=True, capture_output=True, text=True, timeout=60,
+        check=True, capture_output=True, text=True, timeout=timeout,
     ).stdout
     return json.loads(out)
 
@@ -79,6 +93,18 @@ def labels_of(rep):
         sums[name] = sums.get(name, 0) + x["seconds"]
     top = sorted(sums.items(), key=lambda kv: kv[1], reverse=True)[:TOP_LABELS]
     return [{"label": name, "seconds": round(sec)} for name, sec in top if sec >= 30]
+
+
+def all_labels(rep):
+    """Every label of a report, tidied and summed (labels_of keeps the top 10)."""
+    labels = rep.get("labels")
+    if labels is None:
+        labels = [{"label": a["app"], "seconds": a["seconds"]} for a in rep.get("apps") or []]
+    sums = {}
+    for x in labels:
+        name = tidy(x["label"])
+        sums[name] = sums.get(name, 0) + x["seconds"]
+    return sums
 
 
 def hourly_of(rep, today):
@@ -167,8 +193,88 @@ def push(payload):
         print(f"pushed: HTTP {resp.status}, active {payload['active_seconds']} s")
 
 
+def local_midnight(day):
+    """The local midnight starting `day`, with that day's own UTC offset."""
+    return datetime(day.year, day.month, day.day).astimezone()
+
+
+def history(days):
+    """Yesterday and the `days - 1` before it, oldest first, as far back as
+    the tracker can still report them with ActivityWatch."""
+    now = datetime.now().astimezone()
+    today = now.date()
+    reports = {}
+
+    def since(day):
+        if day not in reports:
+            hours = max((now - local_midnight(day)).total_seconds() / 3600, 1 / 60)
+            rep = report(hours, timeout=120)
+            reports[day] = rep if rep.get("activity_source") == "activitywatch" else None
+        return reports[day]
+
+    out = []
+    for back in range(1, days + 1):
+        day = today - timedelta(days=back)
+        try:
+            start, end = since(day), since(day + timedelta(days=1))
+        except (subprocess.SubprocessError, ValueError, OSError) as err:
+            print(f"{day}: the tracker couldn't report it ({err}); stopping here", file=sys.stderr)
+            break
+        if start is None or end is None:
+            print(f"{day}: too far back for ActivityWatch (only samples without labels); stopping here", file=sys.stderr)
+            break
+        first, rest = all_labels(start), all_labels(end)
+        labels = {k: v - rest.get(k, 0) for k, v in first.items()}
+        top = sorted(((k, v) for k, v in labels.items() if v >= 30), key=lambda kv: kv[1], reverse=True)[:HISTORY_LABELS]
+        active = (start.get("active_screen_seconds") or 0) - (end.get("active_screen_seconds") or 0)
+        out.append({
+            "source": "laptop",
+            "type": "laptop.day",
+            "date": day.isoformat(),
+            "active_seconds": max(0, round(active)),
+            "labels": [{"label": k, "seconds": round(v)} for k, v in top],
+            "hourly": hourly_of(start, day),
+        })
+        print(f"{day}: {round(active / 60)} min, {len(top)} labels", file=sys.stderr)
+    return list(reversed(out))
+
+
+def send_day(event):
+    token = EVENTS_TOKEN_FILE.read_text().strip()
+    req = urllib.request.Request(
+        EVENTS_URL,
+        data=json.dumps(event).encode(),
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "laptop-widget-push",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        print(f"{event['date']}: sent, HTTP {resp.status}")
+
+
+def main_history(args):
+    i = args.index("--history")
+    try:
+        days = max(1, min(89, int(args[i + 1])))
+    except (IndexError, ValueError):
+        sys.exit("--history needs a number of days, e.g. --history 2")
+    found = history(days)
+    if "--print" in args:
+        print(json.dumps(found, indent=2))
+        return
+    if not EVENTS_TOKEN_FILE.exists():
+        sys.exit(f"{EVENTS_TOKEN_FILE} is missing: nothing sent")
+    for event in found:
+        send_day(event)
+
+
 def main():
     args = sys.argv[1:]
+    if "--history" in args:
+        return main_history(args)
     now, payload, hours = summary()
     if "--print" not in args and "--force" not in args and not changed(now, payload):
         print(f"unchanged ({payload['active_seconds']} s active), nothing pushed")
