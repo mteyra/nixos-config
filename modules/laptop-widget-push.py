@@ -22,7 +22,10 @@ Each day is the report since its midnight minus the report since the next
 midnight: its total, every label over 30 s (top 30) and its 24 hours. The
 tracker only reports "the last N hours", and a window too big for its
 ActivityWatch budget falls back to samples without labels; the first such
-day stops the run. Sent to $SECRETARY_EVENTS_URL as {"source": "laptop",
+day stops the run. nixcare also stops any query after 20 s, so in practice
+only yesterday (and on a quiet laptop the day before) can be reached: the
+nightly run keeps every day from now on; going further back would need a
+report with an end time in nixcare itself. Sent to $SECRETARY_EVENTS_URL as {"source": "laptop",
 "type": "laptop.day", ...} with ~/.secrets/secretary-events.token.
 
 The token is read at run time from ~/.secrets/laptop-widget.token, so it is
@@ -33,6 +36,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -46,12 +50,23 @@ STATE_FILE = Path.home() / ".local" / "state" / "laptop-widget" / "last-push.jso
 TOP_LABELS = 10
 
 
-def report(hours, timeout=60):
-    out = subprocess.run(
-        [REPORT, "--json", "--hours", f"{hours:.4f}"],
-        check=True, capture_output=True, text=True, timeout=timeout,
-    ).stdout
-    return json.loads(out)
+def report(hours, timeout=60, tries=1):
+    """The tracker's summary of the last `hours`. nixcare stops a database
+    query after 20 s and answers 503 ("temporarily unavailable"), which a
+    window of a day and a half can hit on a busy laptop: with tries > 1 such
+    an answer is tried again 20 s later. Its own error is kept for the message."""
+    for attempt in range(1, tries + 1):
+        run = subprocess.run(
+            [REPORT, "--json", "--hours", f"{hours:.4f}"],
+            capture_output=True, text=True, timeout=timeout,
+        )
+        if run.returncode == 0:
+            return json.loads(run.stdout)
+        error = (run.stderr or run.stdout).strip().splitlines()[-1:] or [f"exit {run.returncode}"]
+        if attempt < tries and "503" in error[0]:
+            time.sleep(int(os.environ.get("LAPTOP_REPORT_RETRY_S", "20")))
+            continue
+        raise subprocess.SubprocessError(error[0])
 
 
 # Window class -> the name you know the app by. Everything is then lowercase,
@@ -208,7 +223,7 @@ def history(days):
     def since(day):
         if day not in reports:
             hours = max((now - local_midnight(day)).total_seconds() / 3600, 1 / 60)
-            rep = report(hours, timeout=120)
+            rep = report(hours, timeout=120, tries=3)
             reports[day] = rep if rep.get("activity_source") == "activitywatch" else None
         return reports[day]
 
