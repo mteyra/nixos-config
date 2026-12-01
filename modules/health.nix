@@ -109,4 +109,31 @@ in
       OnCalendar = "*-*-* 05..12:00/15:00";
     };
   };
+
+  # The health row (MP19, D133 in mteyra/agentic-secretary): during the day,
+  # today's workouts and steps every 30 minutes, so the widget's health
+  # minutes stay about as fresh as its screen time. Three small requests a
+  # run; the full sync above still runs at 08:00 and 20:00. The watch has to
+  # sync with the phone first, so a workout shows up when the Fitbit app has
+  # synced it.
+  systemd.user.services.health-sync-day = {
+    description = "Save today's Fitbit workouts and steps for the health row";
+    unitConfig.ConditionPathExists = "%h/.config/ghealth/credentials.json";
+    path = [ pkgs.libnotify ];
+    environment.GHEALTH = "${ghealth}/bin/ghealth";
+    environment.SECRETARY_EVENTS_URL = "https://secretary.mteyra.workers.dev/events";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${healthSync}/bin/health-sync --days 1 --types exercise,steps,steps-5min";
+      ExecStartPost = "${healthPush}/bin/health-push";
+    };
+  };
+
+  systemd.user.timers.health-sync-day = {
+    description = "Today's workouts and steps, every 30 minutes from 08:00 to 23:30";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*-*-* 08..23:00/30:00";
+    };
+  };
 }
