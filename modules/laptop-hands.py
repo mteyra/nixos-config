@@ -27,7 +27,7 @@ URL = os.environ.get("SECRETARY_HANDS_URL",
                      "https://secretary.mteyra.workers.dev/hands")
 TOKEN_FILE = Path.home() / ".secrets" / "secretary-hands.token"
 DEVICE = "laptop"
-VERSION = "4"
+VERSION = "5"
 
 
 def notify(command):
@@ -73,10 +73,83 @@ def open_link(command):
     return "opened"
 
 
+# The focus guard's last step (D114 in mteyra/agentic-secretary). The command
+# names a laptop label ("youtube", or "movies|hdtoday"); only the *active*
+# window is ever touched, and only if its class or title has that label in
+# it. A browser loses only its current tab (Ctrl+W); any other app is asked to
+# close its window, which it may still refuse (to save work). Hyprland's
+# dispatchers (wiki.hypr.land, Dispatchers): `sendshortcut mod, key[, window]`
+# and `closewindow window`, with the window given as `address:0x...` from
+# `hyprctl -j activewindow`.
+BROWSERS = ("firefox", "librewolf", "floorp", "zen", "chromium", "chrome",
+            "brave", "vivaldi")
+
+
+def hypr_instances():
+    """Hyprland's instance signatures: from the environment, else the sockets
+    in $XDG_RUNTIME_DIR/hypr (the same way tablet-mode finds them)."""
+    found = []
+    env_sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if env_sig:
+        found.append(env_sig)
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    for d in sorted((runtime / "hypr").glob("*")):
+        if (d / ".socket.sock").exists() and d.name not in found:
+            found.append(d.name)
+    return found
+
+
+def hyprctl(sig, *args):
+    done = subprocess.run(["hyprctl", "--instance", sig, *args],
+                          capture_output=True, text=True, timeout=5,
+                          check=True)
+    return done.stdout.strip()
+
+
+def label_words(body):
+    """"movies|hdtoday" -> the words to look for in the window's class and title."""
+    words = []
+    for part in body.lower().split("|"):
+        part = part.strip()
+        if part:
+            words += [part, part.replace("-", " "), part.replace("-", "")]
+    return [w for w in dict.fromkeys(words) if len(w) >= 3]
+
+
+def close_window(command):
+    """Close the active window, only if it is the label named."""
+    words = label_words(command.get("body", ""))
+    if not words:
+        raise ValueError("no label to match")
+    for sig in hypr_instances():
+        try:
+            window = json.loads(hyprctl(sig, "-j", "activewindow") or "{}")
+        except (subprocess.SubprocessError, ValueError, OSError):
+            continue
+        address = window.get("address")
+        if not address:
+            return "nothing in front; left alone"
+        cls = (window.get("class") or window.get("initialClass") or "").lower()
+        seen = f"{cls} {window.get('title') or ''}".lower()
+        if not any(w in seen for w in words):
+            return f"not in front (the active window is {cls or 'unknown'}); left alone"
+        if any(b in cls for b in BROWSERS):
+            out = hyprctl(sig, "dispatch", "sendshortcut", f"CTRL,W,address:{address}")
+            what = f"closed the tab ({cls})"
+        else:
+            out = hyprctl(sig, "dispatch", "closewindow", f"address:{address}")
+            what = f"asked {cls or 'the window'} to close"
+        if out and out != "ok":
+            raise subprocess.SubprocessError(f"hyprctl: {out[:120]}")
+        return what
+    raise OSError("no Hyprland instance found")
+
+
 # The menu (D77): the only things the council can make this laptop do. Never
 # a terminal, a reboot or deleting anything; a new item is a new handler,
-# added here by Marc. No lock: this laptop has no lock screen (D92).
-HANDLERS = {"notify": notify, "open": open_link}
+# added here by Marc. No lock: this laptop has no lock screen (D92). close is
+# the focus guard's last step (D114).
+HANDLERS = {"notify": notify, "open": open_link, "close": close_window}
 
 
 def call(method, url, token, body=None):
