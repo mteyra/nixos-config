@@ -26,10 +26,10 @@ Each day is the report since its midnight minus the report since the next
 midnight: its total, every label over 30 s (top 30) and its 24 hours. The
 tracker only reports "the last N hours", and a window too big for its
 ActivityWatch budget falls back to samples without labels; the first such
-day stops the run. nixcare also stops any query after 20 s, so in practice
-only yesterday (and on a quiet laptop the day before) can be reached: the
-nightly run keeps every day from now on; going further back would need a
-report with an end time in nixcare itself. Sent to $SECRETARY_EVENTS_URL as {"source": "laptop",
+day stops the run. How far back that is depends on how busy the laptop
+was: ActivityWatch answers at most 20,000 events per window. (Until
+nixcare #3, a long window also ran past nixcare's 20 s limit and got a 503.)
+The nightly run keeps every day from now on. Sent to $SECRETARY_EVENTS_URL as {"source": "laptop",
 "type": "laptop.day", ...} with ~/.secrets/secretary-events.token.
 
 The token is read at run time from ~/.secrets/laptop-widget.token, so it is
@@ -48,6 +48,9 @@ from pathlib import Path
 REPORT = os.environ.get("LAPTOP_REPORT", "laptop-report")
 TOKEN_FILE = Path.home() / ".secrets" / "laptop-widget.token"
 EVENTS_URL = os.environ.get("SECRETARY_EVENTS_URL", "https://secretary.mteyra.workers.dev/events")
+# The systemd units set it too; the default makes a run by hand work as well
+# ("LAPTOP_WIDGET_URL is not set" on 1 Dec). Not a secret: the token is.
+WIDGET_URL = os.environ.get("LAPTOP_WIDGET_URL", "https://laptop-widget.mteyra.workers.dev/laptop")
 EVENTS_TOKEN_FILE = Path.home() / ".secrets" / "secretary-events.token"
 HISTORY_LABELS = 30
 STATE_FILE = Path.home() / ".local" / "state" / "laptop-widget" / "last-push.json"
@@ -202,12 +205,9 @@ def remember(now, payload, days):
 
 
 def push(payload):
-    url = os.environ.get("LAPTOP_WIDGET_URL")
-    if not url:
-        sys.exit("LAPTOP_WIDGET_URL is not set")
     token = TOKEN_FILE.read_text().strip()
     req = urllib.request.Request(
-        url,
+        WIDGET_URL,
         data=json.dumps(payload).encode(),
         method="PUT",
         headers={
