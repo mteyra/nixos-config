@@ -4,7 +4,11 @@ Runs nixcare's `laptop-report --json` for today since local midnight and keeps:
   active_seconds, the top 10 labels (nixcare's fixed list: listed sites,
   Claude Code, <terminal>-shell, app names) with seconds, active seconds per
   hour of today, yesterday's active time up to the same clock time, the last
-  7 days' totals (remembered in the state file), updated_at.
+  7 days' totals, updated_at. Yesterday comes from what this script remembered
+  of it (its hours and its total, in the state file), never from a report
+  reaching back over a day and a half: on 1 Dec such a window took nixcare
+  past its 20 s limit (503) every time from mid-afternoon, and every push
+  failed with it.
 No window titles, URLs or unlisted sites leave the laptop.
 
 Pushes only when the active time (or the day) changed since the last
@@ -144,13 +148,15 @@ def summary():
     }, hours
 
 
-def yesterday(hours, today_active):
-    """(yesterday up to the same clock time, all of yesterday), in seconds."""
-    since_yesterday = report(hours + 24).get("active_screen_seconds") or 0  # yesterday 00:00 .. now
-    last_24h = report(24).get("active_screen_seconds") or 0
-    same_time = max(0, round(since_yesterday - last_24h))
-    whole_day = max(0, round(since_yesterday - today_active))
-    return same_time, whole_day
+def yesterday_until_now(now):
+    """Yesterday's active seconds up to this clock time, from the hours its
+    pushes remembered; None if none did (the first day of this version, or a
+    day the laptop never pushed)."""
+    hourly = load_state().get("hours", {}).get((now.date() - timedelta(days=1)).isoformat())
+    if not isinstance(hourly, list) or len(hourly) != 24:
+        return None
+    part = (now.minute * 60 + now.second) / 3600
+    return round(sum(hourly[:now.hour]) + hourly[now.hour] * part)
 
 
 def load_state():
@@ -165,12 +171,11 @@ def changed(now, payload):
     return last.get("day") != now.date().isoformat() or last.get("active_seconds") != payload["active_seconds"]
 
 
-def daily_totals(now, payload, yesterday_total):
+def daily_totals(now, payload):
     """Each day's total, remembered here (the daemon can't sum a whole week in
-    one go). Today and yesterday come from the report; older days are what
-    the last push of that day saw. Keeps two weeks."""
+    one go). Today comes from the report; earlier days are what the last push
+    of that day saw. Keeps two weeks."""
     days = load_state().get("days", {})
-    days[(now.date() - timedelta(days=1)).isoformat()] = yesterday_total
     days[now.date().isoformat()] = payload["active_seconds"]
     return dict(sorted(days.items())[-14:])
 
@@ -181,11 +186,18 @@ def week_of(now, days):
 
 
 def remember(now, payload, days):
+    """Also today's seconds per hour, kept one more day: tomorrow they give
+    "yesterday up to the same clock time"."""
+    today = now.date().isoformat()
+    keep = (now.date() - timedelta(days=1)).isoformat()
+    hours = {d: h for d, h in load_state().get("hours", {}).items() if d == keep}
+    hours[today] = payload["hourly"]
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps({
-        "day": now.date().isoformat(),
+        "day": today,
         "active_seconds": payload["active_seconds"],
         "days": days,
+        "hours": hours,
     }))
 
 
@@ -290,12 +302,14 @@ def main():
     args = sys.argv[1:]
     if "--history" in args:
         return main_history(args)
-    now, payload, hours = summary()
+    now, payload, _ = summary()
     if "--print" not in args and "--force" not in args and not changed(now, payload):
         print(f"unchanged ({payload['active_seconds']} s active), nothing pushed")
         return
-    payload["yesterday_seconds"], yesterday_total = yesterday(hours, payload["active_seconds"])
-    days = daily_totals(now, payload, yesterday_total)
+    same_time = yesterday_until_now(now)
+    if same_time is not None:  # the widget's Worker takes a number or no key
+        payload["yesterday_seconds"] = same_time
+    days = daily_totals(now, payload)
     payload["week"] = week_of(now, days)
     if "--print" in args:
         print(json.dumps(payload, indent=2))
