@@ -9,7 +9,7 @@
 # Now:
 #   20 %  pop-up "Battery at 20 %"
 #   10 %  urgent pop-up "Plug in now"
-#    5 %  urgent pop-up "Shutting down soon"
+#    7 %  urgent pop-up "Shutting down soon"
 #    4 %  UPower powers off cleanly (open files closed, no half-done updates)
 #
 # Pop-ups appear once per drop while discharging and reset when you plug in.
@@ -25,7 +25,7 @@ let
       level=$(cat ${battery}/capacity 2>/dev/null || echo 100)
       state=$(cat ${battery}/status 2>/dev/null || echo Unknown)
       if [ "$state" = Discharging ]; then
-        if [ "$level" -le 5 ] && [ "$last" -gt 5 ]; then
+        if [ "$level" -le 7 ] && [ "$last" -gt 7 ]; then
           notify -u critical "Battery at $level %" "Shutting down soon. Plug in now to keep working."
         elif [ "$level" -le 10 ] && [ "$last" -gt 10 ]; then
           notify -u critical "Battery at $level %" "Plug in now. The laptop shuts down by itself at 4 %."
@@ -51,7 +51,7 @@ in
   };
 
   systemd.user.services.battery-warnings = {
-    description = "Low-battery pop-ups at 20, 10 and 5 %";
+    description = "Low-battery pop-ups at 20, 10 and 7 %";
     wantedBy = [ "graphical-session.target" ];
     partOf = [ "graphical-session.target" ];
     after = [ "graphical-session.target" ];
