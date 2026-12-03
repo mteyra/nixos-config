@@ -130,7 +130,7 @@ hl.curve("easeOutQuint", { type = "bezier", points = { {0.23, 1}, {0.32, 1} } })
 hl.animation({ leaf = "windows",    enabled = true, speed = 5, bezier = "easeOutQuint" })
 hl.animation({ leaf = "border",     enabled = true, speed = 8, bezier = "default" })
 hl.animation({ leaf = "fade",       enabled = true, speed = 5, bezier = "default" })
-hl.animation({ leaf = "workspaces", enabled = true, speed = 4, bezier = "default" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "easeOutQuint" })
 
 -------------------
 ---- HYPRIMATE ----
@@ -186,8 +186,12 @@ do
                             workspace_movement = true,
                             options = {
                                 smoke = {
-                                    reform = 0.22,
-                                    settle_speed = 1.6,
+                                    strength = 0.6,
+                                    mass = 0.85,
+                                    roundness = 0.25,
+                                    reform = 0.16,
+                                    settle_speed = 2.0,
+                                    trail_lifetime = 250,
                                 },
                             },
                         },
