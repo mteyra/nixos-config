@@ -161,8 +161,7 @@ do
                 hyprimate = {
                     window = {
                         style = "smoke",
-                        -- Render smoke *during* workspace slides instead of hiding it until the slide ends.
-                        during_workspace_switch = true,
+                        during_workspace_switch = false,
                         open = {
                             enabled = true,
                             options = {
@@ -183,17 +182,9 @@ do
                         },
                         movement = {
                             enabled = true,
-                            workspace_movement = true,
-                            options = {
-                                smoke = {
-                                    strength = 0.6,
-                                    mass = 0.85,
-                                    roundness = 0.25,
-                                    reform = 0.16,
-                                    settle_speed = 2.0,
-                                    trail_lifetime = 250,
-                                },
-                            },
+                            -- Keep workspace slides (Super + Left/Right) crisp with no smoke,
+                            -- while keeping dragging, resizing, opening, and closing smoky.
+                            workspace_movement = false,
                         },
                     },
                 },
