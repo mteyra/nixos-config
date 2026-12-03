@@ -161,11 +161,13 @@ do
                 hyprimate = {
                     window = {
                         style = "smoke",
+                        -- Render smoke *during* workspace slides instead of hiding it until the slide ends.
+                        during_workspace_switch = true,
                         open = {
                             enabled = true,
                             options = {
                                 smoke = {
-                                    duration = 450,
+                                    duration = 600,
                                     direction = "inside",
                                 },
                             },
@@ -179,9 +181,16 @@ do
                                 },
                             },
                         },
-                        -- Keep off so workspace switching (Super + Left/Right)
-                        -- stays instant and smooth instead of smoking windows.
-                        movement = { enabled = false },
+                        movement = {
+                            enabled = true,
+                            workspace_movement = true,
+                            options = {
+                                smoke = {
+                                    reform = 0.22,
+                                    settle_speed = 1.6,
+                                },
+                            },
+                        },
                     },
                 },
             },
