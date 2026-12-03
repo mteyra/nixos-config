@@ -161,9 +161,27 @@ do
                 hyprimate = {
                     window = {
                         style = "smoke",
-                        open = { enabled = true },
-                        close = { enabled = true },
-                        movement = { enabled = true },
+                        open = {
+                            enabled = true,
+                            options = {
+                                smoke = {
+                                    duration = 450,
+                                    direction = "inside",
+                                },
+                            },
+                        },
+                        close = {
+                            enabled = true,
+                            options = {
+                                smoke = {
+                                    duration = 550,
+                                    direction = "inside",
+                                },
+                            },
+                        },
+                        -- Keep off so workspace switching (Super + Left/Right)
+                        -- stays instant and smooth instead of smoking windows.
+                        movement = { enabled = false },
                     },
                 },
             },
