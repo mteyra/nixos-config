@@ -132,6 +132,45 @@ hl.animation({ leaf = "border",     enabled = true, speed = 8, bezier = "default
 hl.animation({ leaf = "fade",       enabled = true, speed = 5, bezier = "default" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 4, bezier = "default" })
 
+-------------------
+---- HYPRIMATE ----
+-------------------
+do
+    local hyprimate_so = "/etc/hyprimate/hyprimate.so"
+    local loaded = false
+    for _, p in ipairs(hl.get_loaded_plugins()) do
+        if p.name == "hyprimate" then
+            loaded = true
+            break
+        end
+    end
+    if not loaded then
+        local f = io.open(hyprimate_so, "r")
+        if f then
+            f:close()
+            hl.plugin.load(hyprimate_so)
+            loaded = true
+        end
+    end
+    if loaded then
+        hl.config({
+            decoration = {
+                wobble = { enabled = false },
+            },
+            plugin = {
+                hyprimate = {
+                    window = {
+                        style = "smoke",
+                        open = { enabled = true },
+                        close = { enabled = true },
+                        movement = { enabled = true },
+                    },
+                },
+            },
+        })
+    end
+end
+
 ---------------------
 ---- KEYBINDINGS ----
 ---------------------
@@ -143,7 +182,35 @@ hl.bind(mainMod .. " + B",      hl.dsp.exec_cmd(browser))
 hl.bind(mainMod .. " + D",      hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + C",      hl.dsp.exec_cmd("/home/haunted/.local/bin/noctalia-ipc controlCenter toggle"))
 hl.bind(mainMod .. " + N",      hl.dsp.exec_cmd("/home/haunted/.local/bin/noctalia-ipc notifications toggleHistory"))
-hl.bind(mainMod .. " + Q",      hl.dsp.window.close())
+-- Close active window politely on first Super+Q; if the exact same window
+-- refuses to close and Super+Q is pressed again within 2s, force-kill it.
+-- Super+Shift+Q always force-kills immediately.
+local last_close_addr = nil
+local close_reset_timer = nil
+
+hl.bind(mainMod .. " + Q", function()
+    local win = hl.get_active_window()
+    if not win then return end
+    if last_close_addr == win.address then
+        last_close_addr = nil
+        if close_reset_timer then
+            close_reset_timer:set_enabled(false)
+            close_reset_timer = nil
+        end
+        hl.dispatch(hl.dsp.window.kill())
+    else
+        last_close_addr = win.address
+        if close_reset_timer then
+            close_reset_timer:set_enabled(false)
+        end
+        close_reset_timer = hl.timer(function()
+            last_close_addr = nil
+            close_reset_timer = nil
+        end, { timeout = 2000, type = "oneshot" })
+        hl.dispatch(hl.dsp.window.close())
+    end
+end)
+hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.window.kill())
 hl.bind(mainMod .. " + F",      hl.dsp.window.fullscreen())
 hl.bind(mainMod .. " + V",      hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + M",      hl.dsp.exec_cmd("/home/haunted/.local/bin/noctalia-ipc sessionMenu toggle"))
