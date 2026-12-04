@@ -254,8 +254,20 @@
     wl-clipboard
     grim
     slurp
+    wayfreeze
     satty
     swappy
+    (writeShellScriptBin "freeze-screenshot" ''
+      set -euo pipefail
+      ${procps}/bin/pgrep -x wayfreeze >/dev/null && exit 0
+      tmp=$(${coreutils}/bin/mktemp /tmp/screenshot-XXXXXX.png)
+      trap '${coreutils}/bin/rm -f "$tmp"' EXIT
+      ${wayfreeze}/bin/wayfreeze --hide-cursor --after-freeze-cmd \
+        "geom=\$(${slurp}/bin/slurp); if [ -n \"\$geom\" ]; then ${grim}/bin/grim -g \"\$geom\" \"$tmp\"; fi; ${procps}/bin/pkill -x wayfreeze || true" || true
+      if [ -s "$tmp" ]; then
+        ${swappy}/bin/swappy -f "$tmp"
+      fi
+    '')
     hyprcursor
     libinput
     usbutils

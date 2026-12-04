@@ -239,8 +239,13 @@ hl.bind(mainMod .. " + M",      hl.dsp.exec_cmd("/home/haunted/.local/bin/noctal
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exit())
 hl.bind(mainMod .. " + E",      hl.dsp.exec_cmd(fileManager))
 
--- Screenshots
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd('grim -g "$(slurp)" - | swappy -f -'))
+-- Screenshots (freeze screen first so hover popups & menus don't vanish)
+hl.layer_rule({
+    name = "screenshot-no-anim",
+    match = { namespace = "^(wayfreeze|selection)$" },
+    no_anim = true,
+})
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("freeze-screenshot"))
 
 -- Workspaces
 for i = 1, 9 do
