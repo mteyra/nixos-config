@@ -113,22 +113,6 @@
         "type": "github"
       }
     },
-    "hyprimate": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796274176,
-        "narHash": "sha256-q2vkwTZokMIpfm8YfiAYXEKesyu3yOCA/C3o93TGmKg=",
-        "owner": "JustinBacher",
-        "repo": "hyprimate",
-        "rev": "fe2ca4fb486a2fe3b07871a60d55dec2b54bb9d5",
-        "type": "github"
-      },
-      "original": {
-        "owner": "JustinBacher",
-        "repo": "hyprimate",
-        "type": "github"
-      }
-    },
     "nix-cachyos-kernel": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -300,7 +284,6 @@
         "antigravity-nix": "antigravity-nix",
         "blip": "blip",
         "home-manager": "home-manager",
-        "hyprimate": "hyprimate",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nixcare": "nixcare",
         "nixpkgs": "nixpkgs_2",

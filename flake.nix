@@ -43,11 +43,6 @@
       url = "github:blip-net/nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    hyprimate = {
-      url = "github:JustinBacher/hyprimate";
-      flake = false;
-    };
   };
 
   outputs = inputs@{ self, nixpkgs, nixpkgs-prev, noctalia, nix-cachyos-kernel, nixcare, blip, ... }:

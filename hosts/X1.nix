@@ -10,7 +10,6 @@
     ../modules/health.nix
     ../modules/hands.nix
     ../modules/home.nix
-    ../modules/hyprimate.nix
     ../modules/laptop-widget.nix
     ../modules/sleep.nix
     ../modules/performance.nix
