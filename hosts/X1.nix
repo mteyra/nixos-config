@@ -8,7 +8,9 @@
     ../modules/battery-guard.nix
     ../modules/fau-remote.nix
     ../modules/health.nix
-    ../modules/hands.nix
+    # ../modules/hands.nix: the agentic secretary's laptop helper, removed on
+    # 11 Dec 2026 when version zero was parked; the files are kept in
+    # mteyra/agentic-secretary archive/laptop/ (ARCHIVE.md says how to put it back)
     ../modules/home.nix
     ../modules/laptop-widget.nix
     ../modules/sleep.nix
