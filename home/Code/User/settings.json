@@ -1,3 +1,4 @@
 {
-    "claudeCode.preferredLocation": "panel"
+    "claudeCode.preferredLocation": "panel",
+    "security.promptForRemoteFileProtocolHandling": false
 }

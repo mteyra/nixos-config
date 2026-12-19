@@ -1,0 +1,17 @@
+[Unit]
+Description=Agent desktop: XFCE session on display :1
+Requires=agent-xvnc.service
+After=agent-xvnc.service dbus.socket
+PartOf=agent-xvnc.service
+
+[Service]
+Type=simple
+Environment=DISPLAY=:1
+# Wait up to 10 s for the X server socket before starting the session ($$ = a literal $ for the shell).
+ExecStartPre=/bin/sh -c 'for i in $$(seq 1 50); do [ -S /tmp/.X11-unix/X1 ] && exit 0; sleep 0.2; done; exit 1'
+ExecStart=/usr/bin/xfce4-session
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

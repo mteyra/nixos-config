@@ -1,0 +1,18 @@
+#cloud-config
+# Paste this into the FAU dashboard: Launch Instance -> Configuration -> Customization Script.
+# Before pasting, replace TSKEY-REPLACE-ME with a one-time Tailscale auth key
+# (Tailscale admin -> Settings -> Keys -> Generate auth key: Reusable OFF, Ephemeral OFF, expires in 1 day).
+# On first boot the VM installs Tailscale and joins your tailnet as "fau-dev".
+# No public IP, no open port and no FAU VPN are needed after that.
+
+hostname: fau-dev
+timezone: Europe/Berlin
+package_update: true
+package_upgrade: true
+packages:
+  - curl
+  - git
+  - jq
+runcmd:
+  - [sh, -c, "curl -fsSL https://tailscale.com/install.sh | sh"]
+  - [tailscale, up, "--auth-key=TSKEY-REPLACE-ME", --ssh, "--hostname=fau-dev"]

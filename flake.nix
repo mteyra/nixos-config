@@ -1,5 +1,5 @@
 {
-  description = "haunted@X1 snowy Finley-style NixOS Hyprland Noctalia setup";
+  description = "haunted's NixOS laptop: Hyprland + Noctalia, shareable with any laptop";
 
   nixConfig = {
     extra-substituters = [
@@ -45,16 +45,17 @@
     };
   };
 
-  outputs = inputs@{ self, nixpkgs, nixpkgs-prev, noctalia, nix-cachyos-kernel, nixcare, blip, ... }:
-    {
-      nixosConfigurations.X1 = nixpkgs.lib.nixosSystem {
+  outputs = inputs@{ nixpkgs, nix-cachyos-kernel, nixcare, blip, ... }:
+    let
+      # One laptop = its host folder (hardware + `my.*` values) + everything shared.
+      mkHost = hostModule: nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         specialArgs = { inherit inputs; };
         modules = [
-          ./hosts/X1.nix
+          hostModule
+          ./modules/shared
           nixcare.nixosModules.default
           blip.nixosModules.default
-
           {
             nixpkgs.overlays = [
               nix-cachyos-kernel.overlays.pinned
@@ -65,6 +66,12 @@
             ];
           }
         ];
+      };
+    in
+    {
+      nixosConfigurations = {
+        X1 = mkHost ./hosts/X1;           # haunted's ThinkPad X1 Yoga
+        brother = mkHost ./hosts/brother; # template for a second laptop (README.md)
       };
     };
 }

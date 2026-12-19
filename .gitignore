@@ -4,3 +4,7 @@ result
 
 # Python bytecode (laptop-hands.py, health-sync.py, … when run by hand)
 __pycache__/
+
+# Copies kept by setup-new-laptop.sh
+*.before-setup
+result-*

@@ -1,0 +1,10 @@
+{
+  "name": "Winter",
+  "appearance": "dark",
+  "canvas": "#0e141b",
+  "accent": "#9fd8ff",
+  "colors": {
+    "terminalSelection": "#1d2a36",
+    "error": "#ff8fa3"
+  }
+}

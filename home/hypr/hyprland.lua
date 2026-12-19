@@ -6,7 +6,9 @@
 local terminal    = "kitty"
 local browser     = "firefox"
 local fileManager = "thunar"
-local menu        = "/home/haunted/.local/bin/noctalia-ipc launcher toggle"
+-- Noctalia IPC: `noctalia-shell ipc call <target> <function>` (or the noctalia-ipc wrapper)
+local noctalia    = "noctalia-shell ipc call "
+local menu        = noctalia .. "launcher toggle"
 
 ------------------
 ---- MONITORS ----
@@ -39,9 +41,17 @@ end)
 ---------------
 ---- INPUT ----
 ---------------
+-- Keyboard layout: my.keyboardLayout in the host's NixOS config (exported as
+-- HYPR_KB_LAYOUT by modules/shared/desktop.nix); "de" if unset.
+local kb_layout = "de"
+do
+    local ok, value = pcall(function() return os.getenv("HYPR_KB_LAYOUT") end)
+    if ok and value and value ~= "" then kb_layout = value end
+end
+
 hl.config({
     input = {
-        kb_layout = "de",
+        kb_layout = kb_layout,
 
         touchpad = {
             natural_scroll = true,
@@ -141,8 +151,8 @@ local mainMod = "SUPER"
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + B",      hl.dsp.exec_cmd(browser))
 hl.bind(mainMod .. " + D",      hl.dsp.exec_cmd(menu))
-hl.bind(mainMod .. " + C",      hl.dsp.exec_cmd("/home/haunted/.local/bin/noctalia-ipc controlCenter toggle"))
-hl.bind(mainMod .. " + N",      hl.dsp.exec_cmd("/home/haunted/.local/bin/noctalia-ipc notifications toggleHistory"))
+hl.bind(mainMod .. " + C",      hl.dsp.exec_cmd(noctalia .. "controlCenter toggle"))
+hl.bind(mainMod .. " + N",      hl.dsp.exec_cmd(noctalia .. "notifications toggleHistory"))
 -- Close active window politely on first Super+Q; if the exact same window
 -- refuses to close and Super+Q is pressed again within 2s, force-kill it.
 -- Super+Shift+Q always force-kills immediately.
@@ -174,7 +184,7 @@ end)
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.window.kill())
 hl.bind(mainMod .. " + F",      hl.dsp.window.fullscreen())
 hl.bind(mainMod .. " + V",      hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + M",      hl.dsp.exec_cmd("/home/haunted/.local/bin/noctalia-ipc sessionMenu toggle"))
+hl.bind(mainMod .. " + M",      hl.dsp.exec_cmd(noctalia .. "sessionMenu toggle"))
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exit())
 hl.bind(mainMod .. " + E",      hl.dsp.exec_cmd(fileManager))
 

@@ -1,2 +1,14 @@
 # fish's universal variables: specific to this machine, and may hold tokens
 fish/fish_variables
+
+# Backups and leftovers: kept on this laptop, not shared
+hypr/*.bak
+hypr/*.bak.*
+hypr/hyperland.conf
+hypr/hyprland.lua.disabled-autogen
+noctalia/*.bak
+noctalia/*.backup
+*.hm-backup
+
+# GTK file-chooser bookmarks are personal paths
+gtk-3.0/bookmarks

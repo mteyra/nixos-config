@@ -1,0 +1,11 @@
+/* Frostglass Grove shared GTK4 accents. */
+
+@define-color accent_color #9be78f;
+@define-color accent_bg_color #2f9b69;
+@define-color accent_fg_color #f4fff2;
+@define-color window_bg_color #0b1522;
+@define-color window_fg_color #edf8ff;
+@define-color view_bg_color #102030;
+@define-color view_fg_color #edf8ff;
+@define-color headerbar_bg_color rgba(210, 238, 248, 0.18);
+@define-color headerbar_fg_color #edf8ff;

@@ -1,0 +1,15 @@
+[Unit]
+Description=Agent desktop: X server on display :1 with VNC on localhost:5901
+Documentation=man:Xvnc(1)
+
+[Service]
+Type=simple
+Environment=AGENT_GEOMETRY=1600x1000
+# A crash can leave a stale lock behind; nothing else uses display :1 on this VM.
+ExecStartPre=-/bin/rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+ExecStart=/usr/bin/Xvnc :1 -geometry ${AGENT_GEOMETRY} -depth 24 -localhost -rfbport 5901 -SecurityTypes VncAuth -PasswordFile %h/.config/agent-desktop/passwd -AlwaysShared
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

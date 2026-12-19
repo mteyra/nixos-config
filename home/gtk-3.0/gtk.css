@@ -1,0 +1,89 @@
+/* Frostglass Grove: scoped GTK3 polish for Thunar. */
+
+@define-color frost_bg rgba(12, 24, 36, 0.78);
+@define-color frost_panel rgba(237, 248, 255, 0.84);
+@define-color frost_toolbar rgba(210, 238, 248, 0.62);
+@define-color frost_sidebar rgba(176, 223, 226, 0.42);
+@define-color frost_border rgba(172, 226, 238, 0.44);
+@define-color frost_text #17313f;
+@define-color frost_muted #54707d;
+@define-color frost_accent #9be78f;
+@define-color frost_blue #a7e4ff;
+
+window.thunar,
+.thunar {
+    background: @frost_bg;
+    color: @frost_text;
+}
+
+window.thunar toolbar,
+.thunar toolbar {
+    background: @frost_toolbar;
+    border-bottom: 1px solid @frost_border;
+    padding: 4px;
+}
+
+window.thunar toolbar button,
+.thunar toolbar button {
+    border-radius: 8px;
+    padding: 5px 8px;
+    margin: 2px;
+    background: rgba(255, 255, 255, 0.16);
+    color: @frost_text;
+}
+
+window.thunar toolbar button:hover,
+.thunar toolbar button:hover {
+    background: rgba(255, 255, 255, 0.34);
+}
+
+window.thunar placessidebar,
+window.thunar placessidebar list,
+.thunar placessidebar,
+.thunar placessidebar list {
+    background: @frost_sidebar;
+    color: @frost_text;
+    border-right: 1px solid @frost_border;
+}
+
+window.thunar placessidebar row,
+.thunar placessidebar row {
+    border-radius: 8px;
+    margin: 3px 7px;
+    padding: 5px;
+}
+
+window.thunar placessidebar row:selected,
+.thunar placessidebar row:selected {
+    background: rgba(155, 231, 143, 0.58);
+    color: #0f2819;
+}
+
+window.thunar .standard-view,
+window.thunar .standard-view .view,
+window.thunar treeview,
+window.thunar iconview,
+.thunar .standard-view,
+.thunar .standard-view .view,
+.thunar treeview,
+.thunar iconview {
+    background: @frost_panel;
+    color: @frost_text;
+}
+
+window.thunar .standard-view .view:selected,
+window.thunar treeview:selected,
+window.thunar iconview:selected,
+.thunar .standard-view .view:selected,
+.thunar treeview:selected,
+.thunar iconview:selected {
+    background: rgba(167, 228, 255, 0.52);
+    color: #102633;
+}
+
+window.thunar statusbar,
+.thunar statusbar {
+    background: rgba(210, 238, 248, 0.46);
+    color: @frost_muted;
+    border-top: 1px solid @frost_border;
+}

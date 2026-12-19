@@ -12,12 +12,12 @@ When you set something up by hand, add a line here.
    ```sh
    sudo git clone https://github.com/mteyra/nixos-config /etc/nixos
    ```
-2. Replace `hardware-configuration.nix` with the new machine's own: `sudo nixos-generate-config --show-hardware-config > /etc/nixos/hardware-configuration.nix`.
+2. Replace `hosts/X1/hardware-configuration.nix` with the new machine's own: `sudo nixos-generate-config --show-hardware-config > /etc/nixos/hosts/X1/hardware-configuration.nix`.
 3. Rebuild: `sudo nixos-rebuild switch --flake /etc/nixos#X1`. When it asks about `extra-substituters` and `extra-trusted-public-keys`, answer `y`, including "permanently mark as trusted". Otherwise Nix compiles the kernel and shell itself, which takes hours.
 
 ### 2. Personal settings
 
-Hyprland, Noctalia, kitty, fish, starship and VS Code settings live in `home/` in this repository. The rebuild in step 1 links `~/.config` to them (`modules/home.nix`), so they come back by themselves.
+Hyprland, Noctalia, kitty, fish, starship, GTK, rofi, cava, Thunar and VS Code settings live in `home/` in this repository. The rebuild in step 1 links `~/.config` to them (`modules/shared/home.nix`), so they come back by themselves; so do the wallpaper, default apps (`mimeapps.list`), VS Code extensions, Firefox add-ons and Flatpak apps.
 
 To add them the first time (or after a new app's settings appear), run `bash /etc/nixos/home/adopt.sh`, follow what it prints, rebuild, then commit and push. When you change a setting later, it shows up in `git status`; commit it like any other change.
 
@@ -25,8 +25,10 @@ Not in the repository:
 
 | What | How to bring it back |
 | --- | --- |
-| Firefox (bookmarks, logins, extensions) | sign in to Firefox Sync, or copy `~/.mozilla/` |
-| Flatpak apps | on the old computer run `flatpak list --app --columns=application`, then `flatpak install flathub <id>` for each |
+| Firefox (bookmarks, logins, history) | sign in to Firefox Sync, or copy `~/.config/mozilla/` (add-ons install themselves: `modules/shared/firefox.nix`) |
+| Other wallpapers | only the active one is in `home/wallpapers/`; copy `~/Pictures/Wallpapers/` |
+| IrisGuard (`~/.local/share/irisguard`, `~/.local/bin/irisguardctl`) | private app, not in this repository: copy those two paths, `~/.config/systemd/user/irisguard.service` and `~/.config/IrisGuard/` |
+| Atlas notifications (`~/.local/lib/atlas`, `atlas-notify.timer`) | copy `~/.local/lib/atlas/` and the two units in `~/.config/systemd/user/` |
 | Anything else in `~/.config` | run `ls ~/.config` on the old computer and copy what you need |
 
 ### 3. SSH key and GitHub
@@ -37,7 +39,7 @@ Not in the repository:
 ### 4. FAU: VPN, CIP pool, cloud VM
 
 - **eduVPN:** open `eduvpn-gui` once, search "Erlangen", choose the FAU entry under *Institute Access*, log in, and pick **Splittunnel (FAU)**. After that, `fau` and `ssh fau` connect it by themselves. Ignore the keyring warning ("Ignore warning and run client").
-- **CIP pool:** your account lives at https://account.cip.cs.fau.de. Add your IdM username to `~/.ssh/config` (see `modules/fau-remote.nix`), then run `ssh-copy-id cip` for password-free logins.
+- **CIP pool:** your account lives at https://account.cip.cs.fau.de. Add your IdM username to `~/.ssh/config` (see `modules/personal/fau-remote.nix`), then run `ssh-copy-id cip` for password-free logins.
 - **Cloud VM:** the VM only accepts SSH keys it already knows, so a new key must be added from a computer that can still log in:
   ```sh
   ssh-copy-id -i ~/.ssh/new_key.pub fau
@@ -60,7 +62,7 @@ Not in the repository:
 
 ### 7. Fitbit data (Google Health)
 
-`modules/health.nix` installs Google's `ghealth` tool and a timer that saves your Fitbit data to `~/.local/share/health/` at 08:00 and 20:00. It needs a one-time connection to your Google account, and nothing here costs money.
+`modules/personal/health.nix` installs Google's `ghealth` tool and a timer that saves your Fitbit data to `~/.local/share/health/` at 08:00 and 20:00. It needs a one-time connection to your Google account, and nothing here costs money.
 
 1. **Create a project:** https://console.cloud.google.com → project picker → **New project** (any name, e.g. `health`). Don't add a billing account or card; if anything asks for one, stop.
 2. **Turn on the API:** APIs & Services → Library → search **Google Health API** → **Enable**.
@@ -87,7 +89,7 @@ If the VM is deleted, or your access ends and starts again, build a new one at h
    - Network: `FAU-Intern`
    - Security groups: `ssh` and `default`
    - Key pair: `x1`
-4. Put the new IP address into `vmAddress` in `modules/fau-remote.nix`, then rebuild.
+4. Put the new IP address into `vmAddress` in `modules/personal/fau-remote.nix`, then rebuild.
 5. On the VM (`fau`): `gh auth login`, then
    ```sh
    gh repo clone mteyra/nixos-config ~/nixos-config && bash ~/nixos-config/vm/fau/setup.sh
